@@ -1,42 +1,26 @@
- (function(){
-    // show / hide password
-      const pass = document.getElementById('password');
-      const toggle = document.getElementById('showHide');
 
-      toggle.addEventListener('click', () => {
-        const isPwd = pass.type === 'password';
-        pass.type = isPwd ? 'text' : 'password';
-        toggle.textContent = isPwd ? 'Hide' : 'Show';
-        toggle.setAttribute('aria-pressed', isPwd ? 'true' : 'false');
-      });
-    
-      // basic client-side validation demo 
-      document.getElementById('loginForm').addEventListener('submit', (e) => {
-        if (!e.target.checkValidity()) {
-          e.preventDefault();
-          e.target.classList.add('was-validated');
-        } 
-      });
- 
     document.addEventListener('DOMContentLoaded', function () {
-      // Elements
+      // Get Elements
       const form = document.getElementById('signupForm');
       const firstName = document.getElementById('first_name');
+      const lastName = document.getElementById('last_name');
       const email = document.getElementById('email');
       const password = document.getElementById('password');
       const passwordConfirm = document.getElementById('password_confirm');
-      const togglePass = document.getElementById('togglePass');
-      const toggleConfirm = document.getElementById('toggleConfirm');
-      const showHide = document.getElementById('showHide');
-      const showHideConfirm = document.getElementById('showHideConfirm');
+      const submitBtn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('btnText');
+      const btnSpinner = document.getElementById('btnSpinner');
+      const alertPlaceholder = document.getElementById('alertPlaceholder');
+      
+      // Help text elements
+      const firstNameHelp = document.getElementById('firstNameHelp');
+      const emailHelp = document.getElementById('emailHelp');
       const passwordHelp = document.getElementById('passwordHelp');
       const confirmHelp = document.getElementById('confirmHelp');
-      const emailHelp = document.getElementById('emailHelp');
-      const firstNameHelp = document.getElementById('firstNameHelp');
-      const submitBtn = document.getElementById('submitBtn');
 
       // Toggle password visibility
-      togglePass.addEventListener('click', function () {
+      document.getElementById('togglePass').addEventListener('click', function () {
+        const showHide = document.getElementById('showHide');
         if (password.type === 'password') {
           password.type = 'text';
           showHide.textContent = 'Hide';
@@ -46,7 +30,8 @@
         }
       });
 
-      toggleConfirm.addEventListener('click', function () {
+      document.getElementById('toggleConfirm').addEventListener('click', function () {
+        const showHideConfirm = document.getElementById('showHideConfirm');
         if (passwordConfirm.type === 'password') {
           passwordConfirm.type = 'text';
           showHideConfirm.textContent = 'Hide';
@@ -56,17 +41,33 @@
         }
       });
 
-      // Simple helpers
+      // Helper functions
       function show(el) { el.classList.remove('d-none'); }
       function hide(el) { el.classList.add('d-none'); }
 
-      // Basic email format check
+      function showAlert(message, type, redirectOnClose = false) {
+        const alert = `
+          <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" id="alertCloseBtn"></button>
+          </div>
+        `;
+        alertPlaceholder.innerHTML = alert;
+        
+        // Redirect on close if specified
+        if (redirectOnClose) {
+          const closeBtn = document.getElementById('alertCloseBtn');
+          closeBtn.addEventListener('click', function() {
+            window.location.href = 'login.html';
+          });
+        }
+      }
+
       function isValidEmail(v) {
-        // conservative regex for basic validation
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
       }
 
-      // Live validation for password length and match
+      // Live validation for passwords
       function validatePasswords() {
         const pass = password.value;
         const conf = passwordConfirm.value;
@@ -115,7 +116,7 @@
         }
       });
 
-      // Optional: first name required check after blur
+      // First name validation on blur
       firstName.addEventListener('blur', function () {
         if (firstName.value.trim().length === 0) {
           firstNameHelp.textContent = 'First name is required.';
@@ -125,11 +126,14 @@
         }
       });
 
-      // Submit handler (AJAX)
+      // Form submission
       form.addEventListener('submit', function (e) {
-        e.preventDefault();
+        e.preventDefault(); // CRITICAL: Prevents 405 error
 
-        // client-side final checks
+        // Clear previous alerts
+        alertPlaceholder.innerHTML = '';
+
+        // Final validation checks
         if (firstName.value.trim() === '') {
           firstName.focus();
           firstNameHelp.textContent = 'First name is required.';
@@ -155,63 +159,38 @@
           passwordConfirm.focus();
           confirmHelp.textContent = 'Passwords do not match';
           confirmHelp.classList.add('text-danger');
-          show(confirmHelp);
           return;
         }
 
-        // Prepare payload
-        const payload = {
+        // Prepare data
+        const formData = {
           first_name: firstName.value.trim(),
-          last_name: (document.getElementById('last_name') || {}).value || '',
+          last_name: lastName.value.trim(),
           email: email.value.trim(),
-          password: password.value,
-          password_confirm: passwordConfirm.value
+          password: password.value
         };
 
-        // UI: disable button to prevent double submit
+        // Show loading state
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Submitting...';
+        btnText.classList.add('d-none');
+        btnSpinner.classList.remove('d-none');
 
-        // Send AJAX request (adjust URL if needed)
-        fetch(form.action || '/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          credentials: 'same-origin' // include cookies if needed
-        })
-        .then(async res => {
-          const contentType = res.headers.get('content-type') || '';
-          let data = null;
-          if (contentType.includes('application/json')) {
-            data = await res.json();
-          } else {
-            data = { message: await res.text() };
-          }
-
-          if (res.ok) {
-            // custom behavior: if server sends { success: true, redirect: '/...' } you can handle it
-            if (data && data.success) {
-              // replace with nicer UI or redirect
-              alert(data.message || 'Registration successful!');
-              if (data.redirect) window.location = data.redirect;
-            } else {
-              // server returned 200 but no success flag — show message if available
-              alert(data.message || 'Registration completed (no message from server).');
-            }
-          } else {
-            // Non-2xx responses
-            const msg = (data && data.message) ? data.message : ('Request failed with status ' + res.status);
-            alert(msg);
-          }
-        })
-        .catch(err => {
-          console.error('AJAX error:', err);
-          alert('An error occurred. Please try again later.');
-        })
-        .finally(() => {
+        // Simulate AJAX request (replace with real backend call)
+        setTimeout(() => {
+          // Reset button state
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Sign up';
-        });
+          btnText.classList.remove('d-none');
+          btnSpinner.classList.add('d-none');
+
+          // Simulate successful response
+          showAlert('Account created successfully! Close this alert to go to login page.', 'success', true);
+          console.log('Form data submitted:', formData);
+
+          // Reset form
+          form.reset();
+          hide(confirmHelp);
+
+        }, 2000); // 2 second delay to simulate network request
+        
       });
     });
-})();
